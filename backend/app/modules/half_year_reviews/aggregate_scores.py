@@ -59,6 +59,12 @@ def adjustments(record=None,legacy=False):
    from .cooperation_bonus import score
    cooperation=score(record['cooperation']);value=cooperation['value']
    if cooperation['pending']:label+=' · '+('공지 확인 중' if cooperation['receipt'] is not None else '접수 확인 중' if cooperation['notice'] is not None else '확인 중')
+  if key=='safety_cooperation' and record.get('cooperation_override') is not None:
+   from .cooperation_bonus import score
+   cooperation=cooperation or score({});cooperation={**cooperation,'basis_value':cooperation['value'],'manual':True}
+   value=record['cooperation_override']['value'];cooperation['value']=value
+   cooperation['note']+=' · 가점 조정: '+record['cooperation_override']['reason']
+   label='안전실 협조 · 조정'
   if value is not None and (type(value)not in {int,float} or not __import__('math').isfinite(value) or value<0):raise ValueError('ADJUSTMENT_VALUE_INVALID')
   if key=='safety_cooperation' and value is not None and value>maximum:raise ValueError('ADJUSTMENT_VALUE_INVALID')
   item={'key':key,'label':label,'kind':kind,'value':value,'minimum':minimum,'maximum':maximum}

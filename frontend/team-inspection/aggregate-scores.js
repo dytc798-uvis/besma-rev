@@ -1,3 +1,4 @@
+import {annualBonusTools} from "/annual-bonus-editor.js?v=2026.11.30.1";
 var e = (O, g) => {
   let v = document.createElement(O);
   return g != null && (v.textContent = g), v;
@@ -285,4 +286,6 @@ function rt({ api: O, session: g, host: v }) {
     I.dispose(), z = false, R++, h.close(), h.remove(), w.remove();
   } };
 }
-export { rt as mountAggregateScores };
+
+function mountWithAnnualBonuses(options){const tools=annualBonusTools(options);const mounted=rt({...options,api:tools.api});return {...mounted,dispose(){tools.dispose();mounted.dispose();}};}
+export{mountWithAnnualBonuses as mountAggregateScores};

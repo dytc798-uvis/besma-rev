@@ -522,4 +522,52 @@ def aggregate_scores(db:DbDep,user:Current,response:Response,period:str='2026-H2
     if period.endswith('H2')and annual_path.exists():
         from .annual_scores import summary as annual_summary
         result['annual']=annual_summary(result['items'],json.loads(annual_path.read_text('utf8')),full_scope)
+        result['annual']['can_adjust_bonus']=bool(full_scope and user.id==96)
     return {**result,'scope':'전체 현장'if full_scope else'내 담당 현장'}
+
+
+class AnnualBonusValues(BaseModel):
+    model_config=ConfigDict(extra='forbid',strict=True,allow_inf_nan=False)
+    prior_year_grade:float|None=Field(ge=0,le=3)
+    safety_cooperation:float|None=Field(ge=0,le=10)
+    contractor_award:float|None=Field(ge=0,le=10)
+
+
+class AnnualBonusChange(BaseModel):
+    model_config=ConfigDict(extra='forbid',strict=True)
+    request_key:str=Field(pattern=r'^[A-Za-z0-9_-]{8,80}$')
+    version:str=Field(pattern=r'^[a-f0-9]{64}$')
+    reason:str=Field(min_length=1)
+    values:AnnualBonusValues
+
+
+def annual_bonus_target(db,user,public_id,year):
+    enabled(db,user)
+    if user.id!=96:raise HTTPException(403,'가점 조정 권한이 없습니다.')
+    if not 2000<=year<=2100:raise HTTPException(422,'평가 연도를 확인해 주세요.')
+    scope=aggregate_scores(db,user,Response(),str(year)+'-H2')
+    if not scope.get('annual',{}).get('can_adjust_bonus'):raise HTTPException(403,'가점 조정 권한이 없습니다.')
+    item=next((r for r in scope['annual']['items']if r['public_id']==public_id),None)
+    if item is None:raise HTTPException(404,'평가 현장을 찾을 수 없습니다.')
+    return item
+
+
+@router.get('/annual-bonuses/{public_id}')
+def annual_bonus_get(public_id:str,db:DbDep,user:Current,response:Response,year:int=2026):
+    from .annual_bonus import view
+    item=annual_bonus_target(db,user,public_id,year)
+    config=json.loads((store().root/('annual-ranking-'+str(year)+'.json')).read_text('utf8'))
+    response.headers['Cache-Control']='private, no-store';response.headers['Vary']='Authorization'
+    return {**view(config,public_id),'site':item['site'],'first_half':item['first_half'],'second_half':item['second_half']}
+
+
+@router.post('/annual-bonuses/{public_id}')
+def annual_bonus_save(public_id:str,body:AnnualBonusChange,db:DbDep,user:Current,response:Response,year:int=2026):
+    from .annual_bonus import save,BonusConflict
+    item=annual_bonus_target(db,user,public_id,year)
+    try:value=save(store().root,year,public_id,body.model_dump(),user.id,user.name)
+    except BonusConflict:raise HTTPException(409,'가점이 변경되었습니다. 입력한 내용을 보관하고 최신 점수를 다시 확인해 주세요.')
+    except ValueError:raise HTTPException(422,'가점 범위와 조정 사유를 확인해 주세요.')
+    except PermissionError:raise HTTPException(403,'가점 조정 권한이 없습니다.')
+    response.headers['Cache-Control']='private, no-store';response.headers['Vary']='Authorization'
+    return {**value,'site':item['site']}
