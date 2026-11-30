@@ -1,7 +1,7 @@
 """Fill the registered native form without rebuilding its table or approval block."""
 from pathlib import Path
 from html import escape
-import base64,hashlib,json,unicodedata
+import base64,hashlib,json,unicodedata,re
 from .catalog import FORMS
 
 ROOT=Path(__file__).with_name('assets')/'law-original'
@@ -15,6 +15,46 @@ def fit_size(value,width,height):
             if used+unit>capacity:lines+=1;used=0
             used+=unit
         if lines*size*1.25<=height-4:return size
+    raise ValueError('LAW_PRINT_NOTE_TOO_LONG')
+
+def fit_note(value,width,height):
+    """Fit only the printed note; never change saved findings or the native form."""
+    prefix='해당없음: 'if value.startswith('해당없음: ')else''
+    value=value[len(prefix):]
+    def fitting(text):
+        try:return fit_size(prefix+text,width,height)
+        except ValueError as error:
+            if str(error)!='LAW_PRINT_NOTE_TOO_LONG':raise
+            return None
+    size=fitting(value)
+    if size is not None:return prefix+value,size
+    source=re.sub(r'\s+',' ',value).strip()
+    size=fitting(source)
+    if size is not None:return prefix+source,size
+    clauses=list(dict.fromkeys(p.strip(' ·') for p in re.split(
+        r'\s+·\s+|(?<=[.!?])\s+|(?<=확인함)\s+',source) if p.strip(' ·')))
+    issue=re.compile(r'미흡|누락|미비|부족|필요|권고|미작성|미실시|미시행|미이수|미확인|없음|없으|비어|불일치|보완')
+    chosen=[]
+    for index,clause in sorted(enumerate(clauses),key=lambda item:(not bool(issue.search(item[1])),item[0])):
+        candidate=sorted(chosen+[(index,clause)])
+        text=' · '.join(part for _,part in candidate)
+        if fitting(text) is not None:chosen=candidate
+    if chosen and (not any(issue.search(part)for part in clauses)or any(issue.search(part)for _,part in chosen)):
+        text=' · '.join(part for _,part in chosen)
+        return prefix+text,fitting(text)
+    # A single unbroken sentence can exceed the cell. Keep its finding visible
+    # in an explicitly elided excerpt rather than silently clipping the PDF.
+    clause=next((part for part in clauses if issue.search(part)),source)
+    finding=issue.search(clause)
+    for budget in range(min(len(clause)-1,512),0,-1):
+        if finding:
+            span=max(len(finding.group()),budget//2)
+            start=max(0,finding.start()-(span-len(finding.group()))//2)
+            end=min(len(clause),max(finding.end(),start+span))
+            text=clause[:max(0,budget-(end-start))]+'…'+clause[start:end]+('…'if end<len(clause)else'')
+        else:text=clause[:budget].rstrip()+'…'
+        size=fitting(text)
+        if size is not None:return prefix+text,size
     raise ValueError('LAW_PRINT_NOTE_TOO_LONG')
 
 def document(snapshot,site,summary=''):
@@ -35,7 +75,8 @@ def document(snapshot,site,summary=''):
         xs=page['xs']
         for r,q in enumerate(criteria):
             a=answers[q['id']];top=page['ys'][r];height=page['ys'][r+1]-top;note=('해당없음: 'if a['value']=='NA'else'')+a.get('note','');width=xs[5]-xs[4]
-            body+=field(note,xs[4]+1,top+1,width-2,height-2,fit_size(note,width-2,height-2))
+            note,size=fit_note(note,width-2,height-2)
+            body+=field(note,xs[4]+1,top+1,width-2,height-2,size)
             if a['value']in {'PASS','FAIL'}:
                 col=5 if a['value']=='PASS'else 6;body+=field('✓',xs[col]+1,top+1,xs[col+1]-xs[col]-2,height-2,11,True)
         if index==3 and summary:
