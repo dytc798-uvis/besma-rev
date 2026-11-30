@@ -40,14 +40,30 @@ ADJUSTMENT_COLUMNS = (
  ('accident_concealment','사고은폐','감점',30,30),
 )
 
-def adjustments(record=None):
+# Historical H1 totals retain their original categories when removing the
+# adjustments already included in the published score.
+LEGACY_ADJUSTMENT_COLUMNS = ADJUSTMENT_COLUMNS
+ADJUSTMENT_COLUMNS = tuple(
+ ('safety_cooperation','안전실 협조','가점',0,10) if r[0]=='near_miss_sharing' else r
+ for r in LEGACY_ADJUSTMENT_COLUMNS)
+
+def adjustments(record=None,legacy=False):
  record=record or {};values=record.get('values',{})
- if set(values)-{r[0] for r in ADJUSTMENT_COLUMNS}:raise ValueError('ADJUSTMENT_CATEGORY_INVALID')
+ columns=LEGACY_ADJUSTMENT_COLUMNS if legacy else ADJUSTMENT_COLUMNS
+ if set(values)-{r[0] for r in columns}:raise ValueError('ADJUSTMENT_CATEGORY_INVALID')
  items=[]
- for key,label,kind,minimum,maximum in ADJUSTMENT_COLUMNS:
+ for key,label,kind,minimum,maximum in columns:
   value=values.get(key)
+  cooperation=None
+  if key=='safety_cooperation' and record.get('cooperation') is not None:
+   from .cooperation_bonus import score
+   cooperation=score(record['cooperation']);value=cooperation['value']
+   if cooperation['pending']:label+=' · '+('공지 확인 중' if cooperation['receipt'] is not None else '접수 확인 중' if cooperation['notice'] is not None else '확인 중')
   if value is not None and (type(value)not in {int,float} or not __import__('math').isfinite(value) or value<0):raise ValueError('ADJUSTMENT_VALUE_INVALID')
-  items.append({'key':key,'label':label,'kind':kind,'value':value,'minimum':minimum,'maximum':maximum})
+  if key=='safety_cooperation' and value is not None and value>maximum:raise ValueError('ADJUSTMENT_VALUE_INVALID')
+  item={'key':key,'label':label,'kind':kind,'value':value,'minimum':minimum,'maximum':maximum}
+  if cooperation:item.update(cooperation)
+  items.append(item)
  bonus=rounded(sum(r['value'] or 0 for r in items if r['kind']=='가점'));deduction=rounded(sum(r['value'] or 0 for r in items if r['kind']=='감점'))
  return {'items':items,'bonus':bonus,'deduction':deduction,'net':rounded(bonus-deduction)}
 

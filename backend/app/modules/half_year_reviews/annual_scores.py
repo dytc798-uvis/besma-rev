@@ -11,7 +11,7 @@ def summary(current, config, include_first_half_only=False):
     annual = config.get('annual_adjustments', {})
     def entry(row, prior):
         published = prior['score'] if prior else None
-        included = adjustments(prior.get('included_adjustments')) if prior else adjustments()
+        included = adjustments(prior.get('included_adjustments'),legacy=True) if prior else adjustments()
         first_base = rounded(published-included['net']) if published is not None else None
         key = row['public_id'] or ('h1:'+prior['id'])
         return {'site':row['site'],'public_id':row['public_id'],'first_half':first_base,'first_half_reported':published,'second_half':row['scores']['total'],'state':row['state'],'signature_state':row.get('signature_state'),'provisional':row.get('provisional',False),'adjustments':adjustments(annual.get(key))}
