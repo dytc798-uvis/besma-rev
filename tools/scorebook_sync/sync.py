@@ -57,6 +57,8 @@ def plan_changes(book,snapshot):
         row=rows[site]
         for col,key in enumerate(FIELDS,11):put('종합점수표',row,col,r['adjustments'].get(key))
         put('종합점수표',row,20,r['first_half'])
+        period='상·하반기'if r['first_half']is not None and r['second_half']is not None else'하반기'if r['second_half']is not None else'상반기'if r['first_half']is not None or r['public_id']is None else'미평가'
+        put('종합점수표',row,18,period)
     layouts={'report':('(하반기)중대재해처벌법 이행평가',2,4),
              'manager':('소장평가',2,4),'supervisor':('하반기관리감독자평가',1,6)}
     maps={k:index_rows(book[sn],column,half)for k,(sn,column,_)in layouts.items()}
