@@ -28,7 +28,9 @@ def fetch():
     verify()
     p=subprocess.run(['ssh',*OPTIONS,HOST,"sudo -n -u besma sh -c 'cd /srv/besma/backend && .venv/bin/python -'"],
         input=(ROOT/'server_snapshot.py').read_text('utf8'),text=True,encoding='utf8',capture_output=True,timeout=65)
-    if p.returncode:raise RuntimeError('SERVER_READ_FAILED')
+    if p.returncode:
+        detail=(p.stderr.strip().splitlines()or ['no diagnostic text'])[-1]
+        raise RuntimeError('SERVER_READ_FAILED exit='+str(p.returncode)+' '+detail[:300])
     result=json.loads(p.stdout);assert result['period']=='2026-H2'
     return result
 
@@ -187,6 +189,9 @@ if __name__=='__main__':
             try:result=run(args.render)
             except Exception as error:result={'passed':False,'status':'RETRY_REQUIRED','reason':type(error).__name__+': '+str(error),'workbook':str(WORKBOOK)}
             result['checked_at']=__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat()
+            if not result['passed']:
+                with (STATE/'failures.jsonl').open('a',encoding='utf8')as errors:
+                    errors.write(json.dumps({'checked_at':result['checked_at'],'reason':result['reason']},ensure_ascii=False)+'\n')
             write_json(STATE/'status.json',result)
             print(json.dumps(result,ensure_ascii=False))
             if not result['passed']:sys.exit(1)

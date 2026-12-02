@@ -8,6 +8,6 @@ BESMA에 저장한 반기 점수·연간 가감점을 지정된 2026년 NAS 종�
 - Excel에서 연동 대상 셀을 직접 수정한 경우에는 덮어쓰지 않고 충돌로 남긴다. 가점 조정은 BESMA에서 한다.
 - 변동이 없으면 파일을 다시 저장하지 않는다. 저장 직전 원본 변경과 BESMA 버전을 다시 확인한다.
 
-실행: `sync.py`. 설치: 현재 Windows 사용자의 일반 권한으로 `install.ps1`. 예약작업은 `JSI BESMA Scorebook Sync 2026`이며 로그인한 현재 사용자 세션에서만 실행된다. SSH는 기존 승인 키의 경로와 서버 지문 검증을 재사용한다. 인증값을 저장하지 않는다.
+실행: `sync.py`. 설치: 현재 Windows 사용자의 일반 권한으로 `install.py`. 예약작업은 `JSI BESMA Scorebook Sync 2026`이며 로그인한 현재 사용자 세션에서만 실행된다. SSH는 기존 승인 키의 경로와 서버 지문 검증을 재사용한다. 인증값을 저장하지 않는다. PowerShell 실행 정책을 변경하지 않는다.
 
 상태: `D:\JSI\safety-workbench\data\scorebook-sync-2026\status.json`. 정상 상태는 `CURRENT` 또는 `UPDATED`다. 직전 정상 파일 하나는 같은 폴더의 `previous.xlsx`에 둔다. 평가대상 행이나 기준 항목이 달라지면 자동 재구성하지 않고 검토 상태로 남긴다.
