@@ -16,9 +16,10 @@ task.Principal.LogonType=3;task.Principal.RunLevel=0
 task.Settings.Enabled=True;task.Settings.StartWhenAvailable=True;task.Settings.MultipleInstances=2
 task.Settings.DisallowStartIfOnBatteries=False;task.Settings.StopIfGoingOnBatteries=False
 task.Settings.ExecutionTimeLimit='PT3M'
-trigger=task.Triggers.Create(1);trigger.StartBoundary=(datetime.now()+timedelta(minutes=1)).isoformat(timespec='seconds')
-trigger.Repetition.Interval='PT1M';trigger.Enabled=True
+trigger=task.Triggers.Create(2);trigger.DaysInterval=1
+start=datetime.now().replace(hour=23,minute=0,second=0,microsecond=0)
+if start<=datetime.now():start+=timedelta(days=1)
+trigger.StartBoundary=start.isoformat(timespec='seconds');trigger.Enabled=True
 action=task.Actions.Create(0);action.Path=str(python);action.Arguments='"'+str(root/'sync.py')+'"';action.WorkingDirectory=str(root)
 registered=folder.RegisterTaskDefinition(name,task,2,task.Principal.UserId,None,3)
-registered.Run(None)
-print(json.dumps({'task':name,'registered':True,'interactive_current_user':True,'run_level':'limited','interval_seconds':60}))
+print(json.dumps({'task':name,'registered':True,'interactive_current_user':True,'run_level':'limited','daily_at':'23:00'}))

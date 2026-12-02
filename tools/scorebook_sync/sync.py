@@ -27,7 +27,7 @@ def fetch():
     os.environ['PATH']=r'C:\Program Files\Git\usr\bin;'+os.environ['PATH']
     verify()
     p=subprocess.run(['ssh',*OPTIONS,HOST,"sudo -n -u besma sh -c 'cd /srv/besma/backend && .venv/bin/python -'"],
-        input=(ROOT/'server_snapshot.py').read_text('utf8'),text=True,encoding='utf8',capture_output=True,timeout=65)
+        input=(ROOT/'server_snapshot.py').read_text('utf8'),text=True,encoding='utf8',capture_output=True,timeout=65,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     if p.returncode:
         detail=(p.stderr.strip().splitlines()or ['no diagnostic text'])[-1]
         raise RuntimeError('SERVER_READ_FAILED exit='+str(p.returncode)+' '+detail[:300])

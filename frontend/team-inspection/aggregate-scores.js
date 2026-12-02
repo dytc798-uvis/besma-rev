@@ -1,4 +1,5 @@
 import {annualBonusTools} from "/annual-bonus-editor.js?v=2026.12.02.2";
+import {scorebookSyncTools} from "/scorebook-sync.js?v=2026.12.02.3";
 var e = (O, g) => {
   let v = document.createElement(O);
   return g != null && (v.textContent = g), v;
@@ -287,5 +288,5 @@ function rt({ api: O, session: g, host: v }) {
   } };
 }
 
-function mountWithAnnualBonuses(options){const tools=annualBonusTools(options);const mounted=rt({...options,api:tools.api});return {...mounted,dispose(){tools.dispose();mounted.dispose();}};}
+function mountWithAnnualBonuses(options){const sync=scorebookSyncTools(options);const tools=annualBonusTools({...options,api:sync.api});const mounted=rt({...options,api:tools.api});return {...mounted,dispose(){sync.dispose();tools.dispose();mounted.dispose();}};}
 export{mountWithAnnualBonuses as mountAggregateScores};

@@ -570,3 +570,6 @@ def annual_bonus_save(public_id:str,body:AnnualBonusChange,db:DbDep,user:Current
     except PermissionError:raise HTTPException(403,'가점 조정 권한이 없습니다.')
     response.headers['Cache-Control']='private, no-store';response.headers['Vary']='Authorization'
     return {**value,'site':item['site']}
+
+from .scorebook_jobs import router as scorebook_sync_router
+router.include_router(scorebook_sync_router)
