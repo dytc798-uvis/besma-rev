@@ -89,5 +89,26 @@ class AnnualBonusTests(unittest.TestCase):
         self.assertIsNone(result['cooperation_basis']['notice'])
         self.assertTrue(result['cooperation_basis']['pending'])
 
+    def test_safety_office_authorization_is_explicit(self):
+        result = annual_bonus.save(self.root, 2026, 'signed', self.request(value=5),
+                                   523, '안전실 담당자', safety_office_authorized=True)
+        self.assertEqual(result['values']['safety_cooperation'], 5)
+        self.assertEqual(result['history'][-1]['actor_id'], 523)
+
+    def test_manual_cooperation_includes_pilot_and_agency_visit(self):
+        body = self.request(value=5)
+        body['reason'] = '삼성인정제 파일럿·신평사 안전평가 실사 협조'
+        result = annual_bonus.save(self.root, 2026, 'signed', body, 96, '정상익')
+        item = next(x for x in result['adjustments']['items'] if x['key'] == 'safety_cooperation')
+        self.assertEqual(item['value'], 5)
+        self.assertFalse(item['pending'])
+        self.assertTrue(item['basis_pending'])
+        saved = json.loads(self.path.read_text())
+        saved['annual_adjustments']['signed']['cooperation']['receipt']['received'] = False
+        self.path.write_text(json.dumps(saved), 'utf8')
+        refreshed = annual_bonus.view(saved, 'signed')
+        self.assertEqual(refreshed['values']['safety_cooperation'], 5)
+        self.assertEqual(refreshed['cooperation_basis']['receipt'], 0)
+
 
 if __name__ == '__main__': unittest.main()

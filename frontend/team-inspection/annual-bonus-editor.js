@@ -49,7 +49,7 @@ export function annualBonusTools({ api, session }) {
       const headers = [...table.querySelectorAll("thead th")].map(th => th.textContent.trim());
       const column = headers.indexOf("연간 가감점");
       if (column < 0 || !annual.can_adjust_bonus) continue;
-      const sites = new Map(annual.items.filter(row => row.public_id).map(row => [row.site, row]));
+      const sites = new Map(annual.items.filter(row => row.adjustment_id || row.public_id).map(row => [row.site, row]));
       for (const tr of table.querySelectorAll("tbody tr")) {
         const cells = tr.querySelectorAll("td"), row = sites.get(cells[1]?.textContent.trim());
         if (!row || !cells[column] || cells[column].querySelector(".annual-bonus-edit")) continue;
@@ -71,7 +71,7 @@ export function annualBonusTools({ api, session }) {
     dialog.append(title, notice, close); document.body.append(dialog); editors.add(dialog);
     dialog.addEventListener("close", () => { editors.delete(dialog); dialog.remove(); if (opener.isConnected) opener.focus(); }, { once: true });
     dialog.showModal();
-    const path = "/safety-features/half-year-reviews/annual-bonuses/" + encodeURIComponent(row.public_id) + "?year=" + latest.annual.year;
+    const path = "/safety-features/half-year-reviews/annual-bonuses/" + encodeURIComponent(row.adjustment_id || row.public_id) + "?year=" + latest.annual.year;
     try {
       const current = await api(path);
       session(); if (!active || !dialog.open) return;
@@ -80,6 +80,8 @@ export function annualBonusTools({ api, session }) {
       const form = node("form"), fields = new Map();
       let requestKey = crypto.randomUUID(), saving = false;
       let manualCooperation = current.values.safety_cooperation != null;
+      let basisRequested = false;
+      let originalValues = { ...current.values };
       const effective = new Map(current.adjustments.items.map(item => [item.key, item.value]));
       for (const [key, label, maximum] of definitions) {
         const wrapper = node("div"), caption = node("label", `${label} (최대 ${maximum}점)`), input = node("input");
@@ -88,10 +90,12 @@ export function annualBonusTools({ api, session }) {
         input.value = (key === "safety_cooperation" ? effective.get(key) : current.values[key]) ?? "";
         input.setAttribute("aria-label", label + " 가점"); wrapper.append(caption, input); fields.set(key, input);
         if (key === "safety_cooperation") {
-          const basis = node("div"), help = node("span", "자료 기준 " + format(current.cooperation_basis.value) + "점 · 공지 7점 + 자료 접수 3점"), reset = node("button", "자료 기준 적용");
+          const basis = node("div"), help = node("span", "파일럿현장·신평사 안전실사 등 협조 실적을 포함해 조정합니다. 자료 기준 " + format(current.cooperation_basis.value) + "점"), reset = node("button", "자료 기준 적용");
           basis.className = "annual-bonus-basis"; reset.type = "button";
-          reset.onclick = () => { manualCooperation = false; input.value = current.cooperation_basis.value ?? ""; requestKey = crypto.randomUUID(); };
-          input.addEventListener("input", () => { manualCooperation = true; });
+          reset.onclick = () => { manualCooperation = false; basisRequested = true; input.value = current.cooperation_basis.value ?? ""; requestKey = crypto.randomUUID(); };
+          const changed = () => { manualCooperation = true; basisRequested = false; };
+          input.addEventListener("input", changed);
+          input.addEventListener("change", changed);
           basis.append(help, reset); wrapper.append(basis);
         }
         form.append(wrapper);
@@ -117,11 +121,26 @@ export function annualBonusTools({ api, session }) {
         if (!reason.value.trim()) { reason.focus(); return; }
         const values = {};
         for (const [key, input] of fields) values[key] = input.value === "" ? null : Number(input.value);
-        if (!manualCooperation) values.safety_cooperation = null;
+        // Some numeric controls commit with change rather than input. Compare the
+        // visible value as well, so an entered cooperation score is never lost.
+        if (!manualCooperation && (basisRequested || values.safety_cooperation === (effective.get("safety_cooperation") ?? null))) values.safety_cooperation = null;
         saving = true; save.disabled = true; notice.textContent = "가점을 저장하고 있습니다.";
         try {
           session();
-          await api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request_key: requestKey, version: current.version, values, reason: reason.value.trim() }) });
+          const send = () => api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request_key: requestKey, version: current.version, values, reason: reason.value.trim() }) });
+          let saved;
+          try { saved = await send(); }
+          catch (conflict) {
+            if (!(conflict.status === 409 || conflict.statusCode === 409 || /가점이 변경되었습니다/.test(conflict.message || ""))) throw conflict;
+            const fresh = await api(path);
+            const overlapping = definitions.some(([key]) => fresh.values[key] !== originalValues[key] && fresh.values[key] !== values[key]);
+            if (overlapping) throw conflict;
+            current.version = fresh.version; originalValues = { ...fresh.values }; requestKey = crypto.randomUUID();
+            saved = await send();
+          }
+          if (!definitions.every(([key]) => saved.values[key] === values[key])) throw new Error("저장된 가점이 입력값과 다릅니다. 입력한 내용은 보관되어 있습니다.");
+          const confirmed = await api(path);
+          if (!definitions.every(([key]) => confirmed.values[key] === values[key])) throw new Error("저장 후 가점이 변경되었습니다. 입력한 내용은 보관되어 있습니다.");
           if (!active) return;
           dialog.close();
           [...root.querySelectorAll(".aggregate-tools button")].find(button => button.textContent.trim() === "새로고침")?.click();
@@ -134,7 +153,7 @@ export function annualBonusTools({ api, session }) {
                 reload.disabled = true;
                 try {
                   session(); const fresh = await api(path); if (!active || !dialog.open) return;
-                  current.version = fresh.version; requestKey = crypto.randomUUID();
+                  current.version = fresh.version; originalValues = { ...fresh.values }; requestKey = crypto.randomUUID();
                   notice.textContent = `현재 연간 가감점은 ${format(fresh.adjustments.net)}점입니다. 입력한 내용은 그대로 있습니다. 확인 후 가점 저장을 눌러 주세요.`;
                   reload.remove();
                 } catch (failure) { notice.textContent = failure.message || "최신 점수를 확인하지 못했습니다."; reload.disabled = false; }

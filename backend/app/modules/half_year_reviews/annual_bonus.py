@@ -63,8 +63,8 @@ def locked(root):
                 fcntl.flock(handle, fcntl.LOCK_UN)
 
 
-def save(root, year, public_id, body, actor_id, actor_name):
-    if actor_id != 96:
+def save(root, year, public_id, body, actor_id, actor_name, *, safety_office_authorized=False):
+    if actor_id != 96 and not safety_office_authorized:
         raise PermissionError('BONUS_OWNER_REQUIRED')
     values = body['values']
     if set(values) != set(LIMITS):

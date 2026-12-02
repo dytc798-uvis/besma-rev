@@ -1,4 +1,4 @@
-import {annualBonusTools} from "/annual-bonus-editor.js?v=2026.11.30.1";
+import {annualBonusTools} from "/annual-bonus-editor.js?v=2026.12.02.2";
 var e = (O, g) => {
   let v = document.createElement(O);
   return g != null && (v.textContent = g), v;
