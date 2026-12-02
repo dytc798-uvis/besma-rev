@@ -1,11 +1,13 @@
 """Fixed 2026 scorebook refresh requests; no arbitrary paths or commands."""
 from pathlib import Path
 import json, sqlite3, time, uuid
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
-from app.core.auth import DbDep
-from .routes import Current
+from typing import Annotated
+from app.core.auth import DbDep, get_current_user
+from app.modules.users.models import User
+Current=Annotated[User,Depends(get_current_user)]
 
 router = APIRouter(prefix='/scorebook-sync')
 
@@ -78,6 +80,7 @@ def request_status(job_id:str,db:DbDep,user:Current,response:Response):
     authorized(db,user);response.headers['Cache-Control']='private, no-store'
     if len(job_id)!=32 or any(c not in '0123456789abcdef'for c in job_id):raise HTTPException(404,'연동 요청을 찾을 수 없습니다.')
     with connection(store().root) as queue:
+        queue.execute("UPDATE requests SET state='FAILED',result='INTERRUPTED',updated=? WHERE id=? AND state='RUNNING' AND updated<?",(time.time(),job_id,time.time()-600))
         row=queue.execute('SELECT * FROM requests WHERE id=?',(job_id,)).fetchone()
         if row is None:raise HTTPException(404,'연동 요청을 찾을 수 없습니다.')
         return {'job':public(row)}

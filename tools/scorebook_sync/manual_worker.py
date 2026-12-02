@@ -14,7 +14,7 @@ def transport(body):
 
 def execute():
     python=Path(sys.executable).with_name('python.exe')
-    p=subprocess.run([str(python),'-B',str(ROOT/'sync.py')],capture_output=True,text=True,encoding='utf8',timeout=240,creationflags=FLAGS)
+    p=subprocess.run([str(python),'-B','-X','utf8',str(ROOT/'sync.py')],capture_output=True,text=True,encoding='utf8',timeout=240,creationflags=FLAGS)
     if not p.stdout.strip():return 'PROCESSING_FAILED'
     result=json.loads(p.stdout.strip().splitlines()[-1])
     if result.get('passed')and result.get('status')in {'CURRENT','UPDATED'}:return result['status']
