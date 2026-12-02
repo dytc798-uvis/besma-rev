@@ -8,7 +8,9 @@
     "test:boot": "node tools/test-workspace-boot.cjs"
   },
   "devDependencies": {
+    "acorn": "8.15.0",
     "esbuild": "0.25.12",
+    "eslint-scope": "8.4.0",
     "playwright": "1.62.1"
   },
   "dependencies": {

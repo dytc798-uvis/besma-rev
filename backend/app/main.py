@@ -151,6 +151,9 @@ def create_app() -> FastAPI:
         init_db()
         ensure_worker_feedback_schema()
 
+    from app.modules.safety_budget_standard.routes import router as safety_budget_standard_router
+    app.include_router(safety_budget_standard_router)
+
     @app.get("/health", tags=["system"])
     async def health_check() -> dict:
         return {"status": "ok"}
