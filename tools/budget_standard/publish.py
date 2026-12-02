@@ -62,7 +62,8 @@ shutil.rmtree(stage)
 print(json.dumps({'passed':True,'changed':changed,'documents':len(data['documents']),'year':data['year'],'checked_at':data['checked_at'],'sha256':hashlib.sha256(raw).hexdigest(),'mode':oct(current.stat().st_mode&0o777),'service_owner':current.stat().st_uid==owner.pw_uid}))
 '''
 def main():
- sys.stdout.reconfigure(encoding='utf8');os.environ['PATH']=r'C:\Program Files\Git\usr\bin;'+os.environ['PATH'];STATE.mkdir(parents=True,exist_ok=True)
+ if sys.stdout is not None:sys.stdout.reconfigure(encoding='utf8')
+ os.environ['PATH']=r'C:\Program Files\Git\usr\bin;'+os.environ['PATH'];STATE.mkdir(parents=True,exist_ok=True)
  hour=datetime.now(timezone(timedelta(hours=9))).hour
  if '--scheduled'in sys.argv and not(hour>=23 or hour<2):
   print('Outside approved night window; no NAS read or publication');return
